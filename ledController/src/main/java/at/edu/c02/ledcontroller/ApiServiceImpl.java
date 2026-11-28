@@ -1,5 +1,6 @@
 package at.edu.c02.ledcontroller;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
@@ -81,6 +82,22 @@ public class ApiServiceImpl implements ApiService {
 
     @Override
     public JSONObject getLight(int id) throws IOException {
-        return getRequest("/getLight/" + id);
+        JSONObject response = getLights();
+
+        // Das Array mit sämtlichen LEDs aus der Antwort holen.
+        JSONArray allLights = response.getJSONArray("lights");
+
+        // Hier suchen wir die LED mit der angegebenen ID.
+        for (int i = 0; i < allLights.length(); i++) {
+            JSONObject light = allLights.getJSONObject(i);
+
+            // Wenn die ID übereinstimmt, geben wir die LED zurück.
+            if (light.getInt("id") == id) {
+                return light;
+            }
+        }
+
+        // Wenn wir hier ankommen, wurde die LED nicht gefunden.
+        return null;
     }
 }
