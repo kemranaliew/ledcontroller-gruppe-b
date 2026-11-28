@@ -96,7 +96,7 @@ public class ApiServiceImpl implements ApiService {
             }
         }
 
-        return null;
+        throw new IOException("LED with ID " + id + " not found.");
     }
 
     // Setzt Farbe und Zustand einer LED mit einer PUT-Anfrage.
