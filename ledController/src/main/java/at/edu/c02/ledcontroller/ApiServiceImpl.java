@@ -169,6 +169,38 @@ public class ApiServiceImpl implements ApiService {
             connection.disconnect();
         }
     }
+
+    @Override
+    public void deleteLight(int id) throws IOException {
+        if (id <= 0) {
+            throw new IllegalArgumentException("The LED ID must be positive.");
+        }
+
+        // Die ID gehört in die URL. Ein JSON-Body ist hier nicht nötig.
+        HttpURLConnection connection = (HttpURLConnection)
+                new URL(BASE_URL + "/lights/" + id).openConnection();
+
+        try {
+            connection.setRequestMethod("DELETE");
+            connection.setRequestProperty(
+                    "X-LED-Group-Key",
+                    readGroupKey(Path.of(""))
+            );
+            connection.setConnectTimeout(10_000);
+            connection.setReadTimeout(10_000);
+
+            int status = connection.getResponseCode();
+
+            // Auch 204 (erfolgreich, ohne Antwortinhalt) ist erlaubt.
+            if (status < 200 || status >= 300) {
+                throw new IOException(
+                        "deleteLight failed with response code " + status
+                );
+            }
+        } finally {
+            connection.disconnect();
+        }
+    }
     // Liest den Gruppenschlüssel aus secret.txt.
 // Der Pfad als Parameter erlaubt Tests mit einer temporären Datei.
     static String readGroupKey(Path workingDirectory) throws IOException {

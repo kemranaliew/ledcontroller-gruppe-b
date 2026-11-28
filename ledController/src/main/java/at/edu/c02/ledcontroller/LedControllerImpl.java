@@ -1,5 +1,6 @@
 package at.edu.c02.ledcontroller;
 
+import java.time.LocalDateTime;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -258,5 +259,70 @@ public class LedControllerImpl implements LedController {
                 );
             }
         }
+    }
+    @Override
+    public void showClock(LocalDateTime time) throws IOException {
+        if (time == null) {
+            throw new IllegalArgumentException("Please provide a time.");
+        }
+
+        // Wie beim Spinning Wheel bildet die API-Reihenfolge unseren Kreis.
+        // Die erste Gruppen-LED entspricht der 12-Uhr-Position.
+        JSONArray lights = getGroupLeds();
+        int count = lights.length();
+
+        if (count == 0) {
+            return;
+        }
+
+        int secondsOfDay = time.toLocalTime().toSecondOfDay();
+
+        // Die Zeiger bewegen sich wie bei einer analogen Uhr.
+        // Math.round rundet zur nächsten LED; % count schließt den Kreis.
+        int hourPosition = (int) Math.round(
+                (secondsOfDay % 43_200) / 43_200.0 * count
+        ) % count;
+
+        int minutePosition = (int) Math.round(
+                (secondsOfDay % 3_600) / 3_600.0 * count
+        ) % count;
+
+        int secondPosition = (int) Math.round(
+                time.getSecond() / 60.0 * count
+        ) % count;
+
+        for (int i = 0; i < count; i++) {
+            boolean hour = i == hourPosition;
+            boolean minute = i == minutePosition;
+            boolean second = i == secondPosition;
+
+            // Jeder Zeiger steuert einen RGB-Kanal.
+            // Beispiel: Stunde + Minute ergibt #ff0 (Gelb).
+            String color = "#"
+                    + (hour ? "f" : "0")
+                    + (minute ? "f" : "0")
+                    + (second ? "f" : "0");
+
+            // LEDs ohne Zeiger ausschalten, damit alte Positionen verschwinden.
+            apiService.setLight(
+                    lights.getJSONObject(i).getInt("id"),
+                    color,
+                    hour || minute || second
+            );
+        }
+    }
+    @Override
+    public void deleteLed(int id) throws IOException {
+        JSONObject light = getLed(id); // Prüft auch die ID.
+        JSONObject group = light.optJSONObject("groupByGroup");
+
+        // Vor dem Löschaufruf die Gruppenzugehörigkeit prüfen.
+        if (group == null || !GROUP_NAME.equals(group.optString("name"))) {
+            throw new IllegalArgumentException(
+                    "Only LEDs of group B can be deleted."
+            );
+        }
+
+        apiService.deleteLight(id);
     }
 }

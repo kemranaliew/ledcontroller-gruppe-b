@@ -1,5 +1,5 @@
 package at.edu.c02.ledcontroller;
-
+import java.time.LocalDateTime;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -26,4 +26,10 @@ public interface LedController {
 
     // Verschiebt die aktuellen LED-Zustände pro Schritt um eine Position.
     void spinningWheel(int steps) throws IOException, InterruptedException;
+
+    // Zeigt eine vorgegebene Uhrzeit auf den Gruppen-LEDs an.
+    void showClock(LocalDateTime time) throws IOException;
+
+    // Löscht eine LED unserer Gruppe.
+    void deleteLed(int id) throws IOException;
 }

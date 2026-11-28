@@ -2,7 +2,11 @@ package at.edu.c02.ledcontroller;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
-
+import java.time.LocalDateTime;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -33,7 +37,9 @@ public class Main {
             output.println("Enter 'demo' to send a demo request");
             output.println("Enter 'groupstatus' to show all LEDs of your group");
             output.println("Enter 'status' to show one LED");
-            output.println("Enter 'spinningwheel' to rotate the current LED states"); // NEU
+            output.println("Enter 'spinningwheel' to rotate the current LED states");
+            output.println("Enter 'clock' to display the current time");
+            output.println("Enter 'delete' to delete one of your group's LEDs");
             output.println("Enter 'exit' to exit the program");
 
             String input = reader.readLine();
@@ -167,6 +173,28 @@ public class Main {
                         break;
                     }
 
+                    case "clock":
+                        runClock(ledController, reader, output);
+                        break;
+
+                    case "delete": {
+                        output.println("Which LED should be deleted?");
+                        String deleteIdInput = reader.readLine();
+
+                        if (deleteIdInput == null) {
+                            return;
+                        }
+
+                        int deleteId = readPositiveNumber(
+                                deleteIdInput,
+                                "Please enter a positive whole number as LED ID."
+                        );
+
+                        ledController.deleteLed(deleteId);
+                        output.println("LED " + deleteId + " deleted.");
+                        break;
+                    }
+
                     case "exit":
                         return;
 
@@ -190,6 +218,43 @@ public class Main {
             output.println("Request failed: " + exception.getMessage());
         }
         }
+    }
+
+    private static void runClock(
+            LedController ledController,
+            BufferedReader reader,
+            PrintStream output
+    ) throws IOException {
+        // Sofort die erste Uhrzeit anzeigen.
+        ledController.showClock(LocalDateTime.now());
+        output.println("Clock running. Press Enter to stop.");
+
+        // Ein einzelner Hintergrund-Thread aktualisiert die Uhr alle 5 Sekunden.
+        try (ScheduledExecutorService timer =
+                     Executors.newSingleThreadScheduledExecutor()) {
+
+            ScheduledFuture<?> task = timer.scheduleAtFixedRate(() -> {
+                try {
+                    ledController.showClock(LocalDateTime.now());
+                } catch (IOException | RuntimeException exception) {
+                    output.println("Clock failed: " + exception.getMessage());
+                    output.println("Press Enter to return to the menu.");
+
+                    // Nach einem Fehler keine weiteren Aktualisierungen starten.
+                    throw new IllegalStateException(exception);
+                }
+            }, 5, 5, TimeUnit.SECONDS);
+
+            try {
+                reader.readLine(); // Enter beendet den Uhrmodus.
+            } finally {
+                task.cancel(false);
+            }
+
+            // Beim Schließen einen laufenden Durchlauf fertigstellen.
+        }
+
+        output.println("Clock stopped.");
     }
 
     // Wandelt eine Eingabe in eine positive ganze Zahl um.

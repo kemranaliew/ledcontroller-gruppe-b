@@ -234,3 +234,61 @@ mvn --batch-mode -f ledController/pom.xml verify
 ```
 
 Der Live-Test aus Übung 2 bleibt standardmäßig übersprungen und wird nur mit `-Dled.e2e=true` aktiviert. Für ihn ist ein gültiger Schlüssel in `secret.txt` erforderlich.
+
+## Dokumentation Ãœbung 4
+
+### Story 4.1 â€“ Uhrzeit
+
+Die Methode `showClock(LocalDateTime time)` zeigt die Ã¼bergebene Uhrzeit auf den LEDs der Gruppe B. Der Zeitparameter erlaubt Tests mit festen Uhrzeiten. Die erste LED aus `getGroupLeds()` entspricht 12 Uhr, die weiteren LEDs bilden in der bisherigen API-Reihenfolge einen Kreis. Bei der Reihenfolge 9 bis 16 ist LED 9 die 12-Uhr-Position.
+
+Der Stundenzeiger ist rot, der Minutenzeiger grÃ¼n und der Sekundenzeiger blau. Stunden und Minuten berÃ¼cksichtigen auch die jeweils kleineren Zeiteinheiten, wie bei einer analogen Uhr. Die berechneten Positionen werden mit `Math.round` auf die nÃ¤chste LED gerundet. Die Modulo-Operation fÃ¼hrt eine Position hinter der letzten LED wieder zur ersten LED zurÃ¼ck.
+
+Treffen mehrere Zeiger auf dieselbe LED, werden ihre RGB-KanÃ¤le kombiniert:
+
+| Zeiger | Farbe |
+| --- | --- |
+| Stunden | Rot: `#f00` |
+| Minuten | GrÃ¼n: `#0f0` |
+| Sekunden | Blau: `#00f` |
+| Stunden + Minuten | Gelb: `#ff0` |
+| Stunden + Sekunden | Magenta: `#f0f` |
+| Minuten + Sekunden | Cyan: `#0ff` |
+| Alle drei | WeiÃŸ: `#fff` |
+
+LEDs ohne Zeiger werden ausgeschaltet. Die Anzahl der Positionen richtet sich nach den vorhandenen Gruppen-LEDs; eine leere Gruppe verursacht keine Schreibzugriffe. Nach einer LÃ¶schung verteilt sich die Uhr auf die verbleibenden Positionen.
+
+### Story 4.2 â€“ LÃ¶schen
+
+`ApiService.deleteLight(int id)` sendet `DELETE /api/rest/lights/{id}`. Der GruppenschlÃ¼ssel wird wie bei `setLight` aus `secret.txt` gelesen und im Header `X-LED-Group-Key` Ã¼bertragen. Erfolgreiche HTTP-Statuscodes von 200 bis 299 werden akzeptiert; andere Statuscodes fÃ¼hren zu einer `IOException`.
+
+`LedController.deleteLed(int id)` prÃ¼ft zuerst die ID und die GruppenzugehÃ¶rigkeit. Nur fÃ¼r eine vorhandene LED der Gruppe B wird der LÃ¶schaufruf gesendet. LÃ¶schen entfernt die LED vom Server; zum Ausschalten wird weiterhin `alloff` verwendet.
+
+### Story 4.3 â€“ Demo-Anwendung
+
+Der Befehl `clock` zeigt sofort die aktuelle lokale Systemzeit an. Ein einzelner Hintergrund-Thread plant weitere Aktualisierungen im Abstand von fÃ¼nf Sekunden. Die Konsole wartet wÃ¤hrenddessen auf Enter. Danach werden weitere Aktualisierungen gestoppt und ein eventuell laufender Durchlauf abgeschlossen, bevor das MenÃ¼ wieder erscheint. Bei einem Fehler stoppt die automatische Aktualisierung; Enter fÃ¼hrt zurÃ¼ck ins MenÃ¼. Langsame HTTP-Anfragen kÃ¶nnen die sichtbaren Aktualisierungen verzÃ¶gern.
+
+```text
+clock
+Clock running. Press Enter to stop.
+
+Clock stopped.
+```
+
+Der Befehl `delete` fragt eine LED-ID ab und lÃ¶scht diese LED:
+
+```text
+delete
+Which LED should be deleted?
+13
+LED 13 deleted.
+```
+
+### Tests und PrÃ¼fung
+
+Die neuen Tests prÃ¼fen feste Uhrzeiten, Rundung, Farbmischung, den Ãœbergang zur ersten LED sowie das Ausschalten alter Zeigerpositionen. Eine fremde Gruppe wird dabei nicht verÃ¤ndert. AuÃŸerdem werden leere Gruppen, ungÃ¼ltige Eingaben, das LÃ¶schen einer eigenen LED und das Ablehnen einer fremden LED geprÃ¼ft. Konsolentests prÃ¼fen den Stopp der Uhr mit Enter und die Eingabe der LED-ID beim LÃ¶schen.
+
+Alle neuen Tests verwenden Mocks. Sie senden keine LÃ¶sch- oder Schaltanfragen an den tatsÃ¤chlichen Server. Der vorhandene Live-Test bleibt standardmÃ¤ÃŸig deaktiviert.
+
+```bash
+mvn --batch-mode -f ledController/pom.xml clean verify
+```

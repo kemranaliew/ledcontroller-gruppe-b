@@ -14,4 +14,7 @@ public interface ApiService {
 
     //Marcel: Ich habe die Methode setLight definiert um die Leds zu setzen.
     JSONObject setLight(int id, String color, boolean state) throws IOException;
+
+    //Marcel: deleeeeeeeeeeeeeeeeeeeeeeeeeteAll :D
+    void deleteLight(int id) throws IOException;
 }

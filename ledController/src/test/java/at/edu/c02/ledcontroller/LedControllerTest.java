@@ -1,5 +1,6 @@
 package at.edu.c02.ledcontroller;
 
+import java.time.LocalDateTime;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Test;
@@ -340,5 +341,208 @@ public class LedControllerTest {
 
         // Keine zusätzlichen Schaltvorgänge oder Zugriffe auf andere Gruppen.
         verifyNoMoreInteractions(apiService, waiting);
+    }
+    // Erwartete Farben stehen im jeweiligen Test.
+// Die Berechnung der Uhr wird hier nicht nachgebaut.
+    private void assertClockColors(
+            LocalDateTime time,
+            String... expectedColors
+    ) throws IOException {
+        assertEquals(8, expectedColors.length);
+
+        ApiService apiService = mock(ApiService.class);
+
+        // Eine fremde LED darf nicht verändert werden.
+        JSONArray lights = new JSONArray()
+                .put(createLight(1, true, "#fff", "A"));
+
+        // Alle eigenen LEDs leuchten vorher.
+        // So prüfen wir auch das Ausschalten alter Zeigerpositionen.
+        for (int id = 9; id <= 16; id++) {
+            lights.put(createLight(id, true, "#fff", "B"));
+        }
+
+        when(apiService.getLights()).thenReturn(
+                new JSONObject().put("lights", lights)
+        );
+
+        LedController controller = new LedControllerImpl(apiService);
+        controller.showClock(time);
+
+        verify(apiService).getLights();
+
+        for (int i = 0; i < expectedColors.length; i++) {
+            String color = expectedColors[i];
+
+            verify(apiService).setLight(
+                    9 + i,
+                    color,
+                    !"#000".equals(color)
+            );
+        }
+
+        verifyNoMoreInteractions(apiService);
+    }
+    @Test
+    public void showClockRoundsHandsToNearestGroupLed() throws IOException {
+        // 03:50:45: Der Stundenzeiger steht schon nahe bei 4 Uhr.
+        // Erwartete Farben stehen in der Reihenfolge LED 9 bis LED 16.
+        assertClockColors(
+                LocalDateTime.of(2026, 11, 28, 3, 50, 45),
+                "#000", "#000", "#000", "#f00",
+                "#000", "#000", "#00f", "#0f0"
+        );
+    }
+
+    @Test
+    public void showClockMixesOverlappingHands() throws IOException {
+        // Um 12:00:00 treffen alle Zeiger zusammen: Weiß.
+        assertClockColors(
+                LocalDateTime.of(2026, 11, 28, 12, 0, 0),
+                "#fff", "#000", "#000", "#000",
+                "#000", "#000", "#000", "#000"
+        );
+
+        // Stunden + Minuten ergeben Gelb; Sekunden bleiben Blau.
+        assertClockColors(
+                LocalDateTime.of(2026, 11, 28, 0, 0, 30),
+                "#ff0", "#000", "#000", "#000",
+                "#00f", "#000", "#000", "#000"
+        );
+    }
+
+    @Test
+    public void showClockWrapsRoundedPositionsToFirstLed() throws IOException {
+        // Kurz vor Mitternacht werden alle Zeiger auf LED 9 gerundet.
+        assertClockColors(
+                LocalDateTime.of(2026, 11, 28, 23, 59, 59),
+                "#fff", "#000", "#000", "#000",
+                "#000", "#000", "#000", "#000"
+        );
+    }
+
+    @Test
+    public void showClockDoesNothingWhenGroupHasNoLeds() throws IOException {
+        ApiService apiService = mock(ApiService.class);
+
+        when(apiService.getLights()).thenReturn(
+                new JSONObject().put("lights", new JSONArray()
+                        .put(createLight(1, true, "#fff", "A")))
+        );
+
+        LedController controller = new LedControllerImpl(apiService);
+        controller.showClock(LocalDateTime.of(2026, 11, 28, 12, 0));
+
+        verify(apiService).getLights();
+        verifyNoMoreInteractions(apiService);
+    }
+
+    @Test
+    public void showClockRejectsMissingTimeBeforeCallingApi() {
+        ApiService apiService = mock(ApiService.class);
+        LedController controller = new LedControllerImpl(apiService);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> controller.showClock(null)
+        );
+
+        verifyNoMoreInteractions(apiService);
+    }
+    @Test
+    public void deleteLedDeletesOneLedOfGroupB() throws IOException {
+        ApiService apiService = mock(ApiService.class);
+
+        when(apiService.getLight(13)).thenReturn(
+                createLight(13, true, "#f00", "B")
+        );
+
+        LedController controller = new LedControllerImpl(apiService);
+        controller.deleteLed(13);
+
+        verify(apiService).getLight(13);
+        verify(apiService).deleteLight(13);
+        verifyNoMoreInteractions(apiService);
+    }
+
+    @Test
+    public void deleteLedRejectsAnotherGroup() throws IOException {
+        ApiService apiService = mock(ApiService.class);
+
+        when(apiService.getLight(1)).thenReturn(
+                createLight(1, true, "#fff", "A")
+        );
+
+        LedController controller = new LedControllerImpl(apiService);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> controller.deleteLed(1)
+        );
+
+        // Die Zugehörigkeit wurde gelesen, aber nichts gelöscht.
+        verify(apiService).getLight(1);
+        verifyNoMoreInteractions(apiService);
+    }
+
+    @Test
+    public void deleteLedRejectsInvalidOrMissingId() throws IOException {
+        ApiService apiService = mock(ApiService.class);
+        LedController controller = new LedControllerImpl(apiService);
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> controller.deleteLed(0)
+        );
+        verifyNoMoreInteractions(apiService);
+
+        when(apiService.getLight(999)).thenThrow(
+                new IOException("LED with ID 999 not found.")
+        );
+
+        assertThrows(
+                IOException.class,
+                () -> controller.deleteLed(999)
+        );
+
+        verify(apiService).getLight(999);
+        verifyNoMoreInteractions(apiService);
+    }
+    @Test
+    public void mainClockDisplaysTimeAndStopsOnEnter() throws IOException {
+        LedController controller = mock(LedController.class);
+
+        java.io.BufferedReader reader = new java.io.BufferedReader(
+                new java.io.StringReader("clock\n\nexit\n")
+        );
+
+        java.io.ByteArrayOutputStream console =
+                new java.io.ByteArrayOutputStream();
+
+        Main.run(controller, reader, new java.io.PrintStream(console));
+
+        // Sofortige Anzeige; die leere Eingabezeile beendet den Uhrmodus.
+        verify(controller).showClock(
+                org.mockito.Matchers.any(LocalDateTime.class)
+        );
+        verifyNoMoreInteractions(controller);
+    }
+
+    @Test
+    public void mainDeleteReadsIdAndCallsController() throws IOException {
+        LedController controller = mock(LedController.class);
+
+        java.io.BufferedReader reader = new java.io.BufferedReader(
+                new java.io.StringReader("delete\n13\nexit\n")
+        );
+
+        java.io.ByteArrayOutputStream console =
+                new java.io.ByteArrayOutputStream();
+
+        Main.run(controller, reader, new java.io.PrintStream(console));
+
+        verify(controller).deleteLed(13);
+        verifyNoMoreInteractions(controller);
+        assertTrue(console.toString().contains("deleted"));
     }
 }
