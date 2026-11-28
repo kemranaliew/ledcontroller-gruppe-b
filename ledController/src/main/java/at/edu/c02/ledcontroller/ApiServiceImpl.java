@@ -1,5 +1,7 @@
 package at.edu.c02.ledcontroller;
 
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
@@ -31,7 +33,7 @@ public class ApiServiceImpl implements ApiService {
      */
     private static final String BASE_URL = "https://campus02-led-server.vercel.app/api/rest";
 
-    private static final String GROUP_KEY = "B";
+    private static final String GROUP_KEY = "FHaPVRUa103nsjgbs91y_Oo8WYYE5KNBJDh0rRU-RQE";
 
     private JSONObject getRequest(String endpoint) throws IOException {
         // Connect to the server
@@ -82,5 +84,73 @@ public class ApiServiceImpl implements ApiService {
     @Override
     public JSONObject getLight(int id) throws IOException {
         return getRequest("/getLight/" + id);
+    }
+
+    // Setzt Farbe und Zustand einer LED mit einer PUT-Anfrage.
+    @Override
+    public JSONObject setLight(int id, String color, boolean state) throws IOException {
+        if (id <= 0) {
+            throw new IllegalArgumentException("The LED ID must be positive.");
+        }
+
+        if (color == null || !color.matches("#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})")) {
+            throw new IllegalArgumentException("Use a color such as #f00 or #ff0000.");
+        }
+
+        // Beim Schreiben erwartet die API das Feld "state".
+        JSONObject body = new JSONObject()
+                .put("id", id)
+                .put("color", color)
+                .put("state", state);
+
+        HttpURLConnection connection = (HttpURLConnection)
+                new URL(BASE_URL + "/setLight").openConnection();
+
+        try {
+            connection.setRequestMethod("PUT");
+            connection.setRequestProperty("X-LED-Group-Key", GROUP_KEY);
+            connection.setRequestProperty(
+                    "Content-Type", "application/json; charset=UTF-8");
+            connection.setRequestProperty("Accept", "application/json");
+            connection.setConnectTimeout(10_000);
+            connection.setReadTimeout(10_000);
+            connection.setDoOutput(true);
+
+            // Den JSON-Text an den Server senden.
+            try (OutputStream stream = connection.getOutputStream()) {
+                stream.write(body.toString().getBytes(StandardCharsets.UTF_8));
+            }
+
+            int status = connection.getResponseCode();
+
+            if (status < 200 || status >= 300) {
+                throw new IOException(
+                        "setLight failed with response code " + status);
+            }
+
+            if (status == HttpURLConnection.HTTP_NO_CONTENT) {
+                return new JSONObject();
+            }
+
+            // Die Antwort lesen. Eine erfolgreiche Antwort darf auch leer sein.
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                    connection.getInputStream(), StandardCharsets.UTF_8))) {
+
+                StringBuilder response = new StringBuilder();
+                String line;
+
+                while ((line = reader.readLine()) != null) {
+                    response.append(line);
+                }
+
+                String text = response.toString();
+
+                return text.isBlank()
+                        ? new JSONObject()
+                        : new JSONObject(text);
+            }
+        } finally {
+            connection.disconnect();
+        }
     }
 }

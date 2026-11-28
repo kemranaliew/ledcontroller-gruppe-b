@@ -85,6 +85,66 @@ public class Main {
 
                         printStatus(light, output);
                         break;
+                    case "setled": {
+                        output.println("Which LED?");
+                        String ledIdInput = reader.readLine();
+
+                        if (ledIdInput == null) {
+                            return;
+                        }
+
+                        int ledId = readPositiveNumber(
+                                ledIdInput,
+                                "Please enter a positive whole number as LED ID."
+                        );
+
+                        output.println("Which color?");
+                        String colorInput = reader.readLine();
+
+                        if (colorInput == null) {
+                            return;
+                        }
+
+                        String color = readColor(colorInput);
+
+                        // Farbe setzen und die LED automatisch einschalten.
+                        ledController.setLed(ledId, color);
+                        output.println("LED color set!");
+                        break;
+                    }
+
+                    case "alloff":
+                        ledController.turnOffAllLeds();
+                        output.println("All group LEDs turned off.");
+                        break;
+
+                    case "spinningled": {
+                        output.println("Which color?");
+                        String colorInput = reader.readLine();
+
+                        if (colorInput == null) {
+                            return;
+                        }
+
+                        String color = readColor(colorInput);
+
+                        output.println("How many turns?");
+                        String turnsInput = reader.readLine();
+
+                        if (turnsInput == null) {
+                            return;
+                        }
+
+                        int turns = readPositiveNumber(
+                                turnsInput,
+                                "Please enter a positive whole number of turns."
+                        );
+
+                        output.println("Starting SpinningLed effect...");
+                        ledController.spinningLed(color, turns);
+                        output.println("SpinningLed effect finished.");
+                        break;
+                    }
 
                     case "exit":
                         return;
@@ -96,17 +156,47 @@ public class Main {
                         output.println("Unknown command.");
                 }
             } catch (NumberFormatException exception) {
-                output.println(
-                        "Please enter a positive whole number as LED ID."
-                );
-            } catch (IOException exception) {
-                output.println(
-                        "Request failed: " + exception.getMessage()
-                );
-            }
+            output.println(
+                    "Please enter a positive whole number as LED ID.");
+        } catch (IllegalArgumentException exception) {
+            output.println(exception.getMessage());
+        } catch (InterruptedException exception) {
+            // Bei einer Unterbrechung das Programm sauber beenden.
+            Thread.currentThread().interrupt();
+            output.println("SpinningLed effect stopped.");
+            return;
+        } catch (IOException exception) {
+            output.println("Request failed: " + exception.getMessage());
+        }
         }
     }
 
+    // Wandelt eine Eingabe in eine positive ganze Zahl um.
+    private static int readPositiveNumber(String input, String errorMessage) {
+        try {
+            int number = Integer.parseInt(input.trim());
+
+            if (number > 0) {
+                return number;
+            }
+        } catch (NumberFormatException exception) {
+            // Die passende Fehlermeldung wird unten ausgelöst.
+        }
+
+        throw new IllegalArgumentException(errorMessage);
+    }
+
+    // Prüft, ob eine gültige Hex-Farbe eingegeben wurde.
+    private static String readColor(String input) {
+        String color = input.trim();
+
+        if (!color.matches("#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?")) {
+            throw new IllegalArgumentException(
+                    "Please enter a color in #RGB or #RRGGBB format.");
+        }
+
+        return color;
+    }
     // Beide Befehle verwenden dieselbe Ausgabeformatierung.
     private static void printStatus(
             JSONObject light,

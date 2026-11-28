@@ -11,4 +11,7 @@ public interface ApiService {
     //KEMRAN: Ich habe eine weitere Methode hinzugefügt, um ein einzelnes Licht anhand seiner ID abzurufen....
     //... Diese Methode wird in der ApiServiceImpl-Klasse implementiert.
     JSONObject getLight(int id) throws IOException;
+
+    //Marcel: Ich habe die Methode setLight definiert um die Leds zu setzen.
+    JSONObject setLight(int id, String color, boolean state) throws IOException;
 }

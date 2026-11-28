@@ -183,4 +183,124 @@ public class LedControllerTest {
                         new JSONObject().put("name", groupName)
                 );
     }
+    @Test
+    public void turnOffAllLedsOnlyChangesGroupB() throws IOException {
+        ApiService apiService = mock(ApiService.class);
+
+        JSONArray lights = new JSONArray()
+                .put(createLight(1, true, "#fff", "A"))
+                .put(createLight(13, true, "#fff", "B"))
+                .put(createLight(14, true, "#00f", "B"));
+
+        when(apiService.getLights()).thenReturn(
+                new JSONObject().put("lights", lights)
+        );
+
+        LedController controller = new LedControllerImpl(apiService);
+
+        controller.turnOffAllLeds();
+
+        // Ausschließlich die LEDs aus Gruppe B werden ausgeschaltet.
+        verify(apiService).getLights();
+        verify(apiService).setLight(13, "#fff", false);
+        verify(apiService).setLight(14, "#00f", false);
+        verifyNoMoreInteractions(apiService);
+    }
+    @Test
+    public void spinningLedRunsTwoRounds()
+            throws IOException, InterruptedException {
+
+        ApiService apiService = mock(ApiService.class);
+
+        JSONArray lights = new JSONArray()
+                .put(createLight(13, false, "#fff", "B"))
+                .put(createLight(14, false, "#00f", "B"));
+
+        when(apiService.getLights()).thenReturn(
+                new JSONObject().put("lights", lights)
+        );
+
+        // Im Test überspringen wir die Wartezeit.
+        LedController controller = new LedControllerImpl(apiService) {
+            @Override
+            protected void pause() {
+                // Kein Thread.sleep() im Test.
+            }
+        };
+
+        controller.spinningLed("#f00", 2);
+
+        // Prüft auch die Reihenfolge der API-Aufrufe.
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(apiService);
+
+        order.verify(apiService).getLights();
+
+        // Zuerst beide LEDs ausschalten.
+        order.verify(apiService).setLight(13, "#fff", false);
+        order.verify(apiService).setLight(14, "#00f", false);
+
+        // Pro Runde jede LED einmal ein- und ausschalten.
+        for (int turn = 0; turn < 2; turn++) {
+            order.verify(apiService).setLight(13, "#f00", true);
+            order.verify(apiService).setLight(13, "#f00", false);
+            order.verify(apiService).setLight(14, "#f00", true);
+            order.verify(apiService).setLight(14, "#f00", false);
+        }
+
+        // Zum Abschluss nochmals alle Gruppen-LEDs ausschalten.
+        order.verify(apiService).setLight(13, "#f00", false);
+        order.verify(apiService).setLight(14, "#f00", false);
+
+        verifyNoMoreInteractions(apiService);
+    }
+    @Test
+    public void setLightEndToEnd() throws IOException {
+        // Nur bei ausdrücklich aktiviertem Live-Test auf den Server zugreifen.
+        org.junit.Assume.assumeTrue(Boolean.getBoolean("led.e2e"));
+
+        ApiService apiService = new ApiServiceImpl();
+
+        JSONObject original = apiService.getLight(13)
+                .getJSONArray("lights")
+                .getJSONObject(0);
+
+        // Vor dem Schreiben prüfen, dass es wirklich unsere LED ist.
+        assertEquals(13, original.getInt("id"));
+        assertEquals(
+                "B",
+                original.getJSONObject("groupByGroup").getString("name")
+        );
+
+        String oldColor = original.getString("color");
+        boolean oldState = original.getBoolean("on");
+
+        // Eine andere Farbe als bisher auswählen.
+        boolean wasRed = oldColor.equalsIgnoreCase("#f00")
+                || oldColor.equalsIgnoreCase("#ff0000");
+
+        String testColor = wasRed ? "#0f0" : "#f00";
+        String testColorLong = wasRed ? "#00ff00" : "#ff0000";
+
+        try {
+            apiService.setLight(13, testColor, true);
+
+            JSONObject updated = apiService.getLight(13)
+                    .getJSONArray("lights")
+                    .getJSONObject(0);
+
+            assertEquals(13, updated.getInt("id"));
+            assertTrue(updated.getBoolean("on"));
+
+            // Die API darf die kurze oder lange Hex-Schreibweise zurückgeben.
+            String actualColor = updated.getString("color");
+
+            assertTrue(
+                    actualColor.equalsIgnoreCase(testColor)
+                            || actualColor.equalsIgnoreCase(testColorLong)
+            );
+        } finally {
+            // Den vorherigen Zustand wiederherstellen.
+            apiService.setLight(13, oldColor, oldState);
+        }
+    }
 }

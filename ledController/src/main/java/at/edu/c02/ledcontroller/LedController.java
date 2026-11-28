@@ -13,4 +13,14 @@ public interface LedController {
 
     // Gibt die Statusdaten einer LED anhand ihrer ID zurück.
     JSONObject getLed(int id) throws IOException;
+
+    // Setzt eine Farbe und schaltet die LED automatisch ein.
+    void setLed(int id, String color) throws IOException;
+
+    // Schaltet alle LEDs unserer Gruppe B aus.
+    void turnOffAllLeds() throws IOException;
+
+    // Führt das Lauflicht für die gewünschte Anzahl an Runden aus.
+    void spinningLed(String color, int turns)
+            throws IOException, InterruptedException;
 }
