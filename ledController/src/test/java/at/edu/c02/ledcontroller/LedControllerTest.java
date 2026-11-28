@@ -117,12 +117,7 @@ public class LedControllerTest {
                 "B"
         );
 
-        JSONObject response = new JSONObject().put(
-                "lights",
-                new JSONArray().put(light)
-        );
-
-        when(apiService.getLight(13)).thenReturn(response);
+        when(apiService.getLight(13)).thenReturn(light);
 
         LedController ledController =
                 new LedControllerImpl(apiService);
@@ -143,12 +138,7 @@ public class LedControllerTest {
 
         ApiService apiService = mock(ApiService.class);
 
-        when(apiService.getLight(999)).thenReturn(
-                new JSONObject().put(
-                        "lights",
-                        new JSONArray()
-                )
-        );
+        when(apiService.getLight(999)).thenReturn(null);
 
         LedController ledController =
                 new LedControllerImpl(apiService);
@@ -159,7 +149,7 @@ public class LedControllerTest {
         );
 
         assertEquals(
-                "LED 999 was not found.",
+                "LED with ID 999 not found.",
                 exception.getMessage()
         );
 
