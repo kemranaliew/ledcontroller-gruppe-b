@@ -83,7 +83,8 @@ public class ApiServiceImpl implements ApiService {
 
     @Override
     public JSONObject getLight(int id) throws IOException {
-        return getRequest("/getLight/" + id);
+        // Einzelne LED über den korrekten API-Endpunkt abfragen.
+        return getRequest("/lights/" + id);
     }
 
     // Setzt Farbe und Zustand einer LED mit einer PUT-Anfrage.
