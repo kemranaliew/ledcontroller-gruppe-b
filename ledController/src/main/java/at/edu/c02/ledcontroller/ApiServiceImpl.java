@@ -2,6 +2,8 @@ package at.edu.c02.ledcontroller;
 
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
@@ -83,8 +85,18 @@ public class ApiServiceImpl implements ApiService {
 
     @Override
     public JSONObject getLight(int id) throws IOException {
-        // Einzelne LED über den korrekten API-Endpunkt abfragen.
-        return getRequest("/lights/" + id);
+
+        JSONObject response = getLights();
+        JSONArray lights = response.getJSONArray("lights");
+
+        for (int i = 0; i < lights.length(); i++) {
+            JSONObject light = lights.getJSONObject(i);
+            if (light.getInt("id") == id) {
+                return light;
+            }
+        }
+
+        return null;
     }
 
     // Setzt Farbe und Zustand einer LED mit einer PUT-Anfrage.

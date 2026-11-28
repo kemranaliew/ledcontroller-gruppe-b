@@ -51,16 +51,15 @@ public class LedControllerImpl implements LedController {
         validateId(id);
 
         // Die API liefert ein Objekt mit einem "lights"-Array.
-        JSONObject response = apiService.getLight(id);
-        JSONArray lights = response.getJSONArray("lights");
+        JSONObject light = apiService.getLight(id);
 
         // Ein leeres Array bedeutet: Diese LED wurde nicht gefunden.
-        if (lights.length() == 0) {
-            throw new IOException("LED " + id + " was not found.");
+        if(light == null) {
+            throw new IOException("LED with ID " + id + " not found.");
         }
 
         // Das einzelne LED-Objekt aus dem Array zurückgeben.
-        return lights.getJSONObject(0);
+        return light;
     }
 
     @Override
