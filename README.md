@@ -1,5 +1,5 @@
 # LedController
-# Dokumentation von Kemran, Marcel und Daniel  
+# Dokumentation von Kemran, Marcel und Daniel   
 # LEDController – Gruppe B
 
 Java-Konsolenanwendung zur Abfrage und Steuerung der LED-Wall im Rahmen der Lehrveranstaltung Softwareentwicklung.
