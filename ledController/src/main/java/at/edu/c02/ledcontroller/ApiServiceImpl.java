@@ -53,4 +53,12 @@ public class ApiServiceImpl implements ApiService {
         // Convert response into a json object
         return new JSONObject(jsonText);
     }
+
+    //KEMRAN: Ich habe diese Methode hier erstmal hinzugefügt, da wir ein Override brauchen, um die ApiService-Implementierung zu vervollständigen....
+    // ... Diese Methode wird in der Zukunft implementiert.
+
+    @Override
+    public JSONObject getLight(int id) throws IOException {
+        return null;
+    }
 }
