@@ -117,20 +117,22 @@ public class LedControllerTest {
                 "B"
         );
 
-        // getLight() liefert inzwischen direkt das einzelne LED-Objekt.
-        when(apiService.getLight(13)).thenReturn(light);
+        JSONObject response = new JSONObject().put(
+                "lights",
+                new JSONArray().put(light)
+        );
+
+        when(apiService.getLight(13)).thenReturn(response);
 
         LedController ledController =
                 new LedControllerImpl(apiService);
 
         JSONObject result = ledController.getLed(13);
 
-        // ID, Zustand und Farbe der zurückgegebenen LED prüfen.
         assertEquals(13, result.getInt("id"));
         assertFalse(result.getBoolean("on"));
         assertEquals("#fff", result.getString("color"));
 
-        // Die API darf genau einmal nach dieser LED gefragt werden.
         verify(apiService).getLight(13);
         verifyNoMoreInteractions(apiService);
     }
@@ -141,21 +143,23 @@ public class LedControllerTest {
 
         ApiService apiService = mock(ApiService.class);
 
-        // Bei einer unbekannten ID liefert getLight() jetzt null zurück.
-        when(apiService.getLight(999)).thenReturn(null);
+        when(apiService.getLight(999)).thenReturn(
+                new JSONObject().put(
+                        "lights",
+                        new JSONArray()
+                )
+        );
 
         LedController ledController =
                 new LedControllerImpl(apiService);
 
-        // Der Controller muss daraus eine IOException machen.
         IOException exception = assertThrows(
                 IOException.class,
                 () -> ledController.getLed(999)
         );
 
-        // Diese Meldung entspricht eurem aktuellen getLed()-Code.
         assertEquals(
-                "LED with ID 999 not found.",
+                "LED 999 was not found.",
                 exception.getMessage()
         );
 
@@ -256,8 +260,9 @@ public class LedControllerTest {
 
         ApiService apiService = new ApiServiceImpl();
 
-        JSONObject original = apiService.getLight(13);
-        assertTrue("LED 13 was not found.", original != null);
+        JSONObject original = apiService.getLight(13)
+                .getJSONArray("lights")
+                .getJSONObject(0);
 
         // Vor dem Schreiben prüfen, dass es wirklich unsere LED ist.
         assertEquals(13, original.getInt("id"));
@@ -279,8 +284,9 @@ public class LedControllerTest {
         try {
             apiService.setLight(13, testColor, true);
 
-            JSONObject updated = apiService.getLight(13);
-            assertTrue("LED 13 was not found after updating.", updated != null);
+            JSONObject updated = apiService.getLight(13)
+                    .getJSONArray("lights")
+                    .getJSONObject(0);
 
             assertEquals(13, updated.getInt("id"));
             assertTrue(updated.getBoolean("on"));
