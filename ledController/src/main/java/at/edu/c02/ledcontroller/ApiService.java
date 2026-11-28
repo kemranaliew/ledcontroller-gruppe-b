@@ -6,4 +6,9 @@ import java.io.IOException;
 
 public interface ApiService {
     JSONObject getLights() throws IOException;
+
+
+    //KEMRAN: Ich habe eine weitere Methode hinzugefügt, um ein einzelnes Licht anhand seiner ID abzurufen....
+    //... Diese Methode wird in der ApiServiceImpl-Klasse implementiert.
+    JSONObject getLight(int id) throws IOException;
 }
