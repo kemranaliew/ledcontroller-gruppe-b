@@ -3,6 +3,8 @@ package at.edu.c02.ledcontroller;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -35,8 +37,6 @@ public class ApiServiceImpl implements ApiService {
      */
     private static final String BASE_URL = "https://campus02-led-server.vercel.app/api/rest";
 
-    private static final String GROUP_KEY = "FHaPVRUa103nsjgbs91y_Oo8WYYE5KNBJDh0rRU-RQE";
-
     private JSONObject getRequest(String endpoint) throws IOException {
         // Connect to the server
         URL url = new URL(BASE_URL + endpoint);
@@ -44,7 +44,6 @@ public class ApiServiceImpl implements ApiService {
 
         // and send a GET request
         connection.setRequestMethod("GET");
-        connection.setRequestProperty("X-LED-Group-Key", GROUP_KEY);
 
         // Read the response code
         int responseCode = connection.getResponseCode();
@@ -121,7 +120,11 @@ public class ApiServiceImpl implements ApiService {
 
         try {
             connection.setRequestMethod("PUT");
-            connection.setRequestProperty("X-LED-Group-Key", GROUP_KEY);
+            // Den Gruppenschlüssel erst beim Schreiben aus der Datei lesen.
+            connection.setRequestProperty(
+                    "X-LED-Group-Key",
+                    readGroupKey(Path.of(""))
+            );
             connection.setRequestProperty(
                     "Content-Type", "application/json; charset=UTF-8");
             connection.setRequestProperty("Accept", "application/json");
@@ -165,5 +168,42 @@ public class ApiServiceImpl implements ApiService {
         } finally {
             connection.disconnect();
         }
+    }
+    // Liest den Gruppenschlüssel aus secret.txt.
+// Der Pfad als Parameter erlaubt Tests mit einer temporären Datei.
+    static String readGroupKey(Path workingDirectory) throws IOException {
+        Path directory = workingDirectory.toAbsolutePath().normalize();
+        Path secretFile = directory.resolve("secret.txt");
+
+        // Beim Start im Unterordner ledController liegt die Datei eine Ebene höher.
+        if (!Files.isRegularFile(secretFile)) {
+            Path parent = directory.getParent();
+
+            if (parent != null) {
+                secretFile = parent.resolve("secret.txt");
+            }
+        }
+
+        if (!Files.isRegularFile(secretFile)) {
+            throw new IOException(
+                    "secret.txt not found. Place it next to README.md.");
+        }
+
+        String key = Files.readString(secretFile, StandardCharsets.UTF_8);
+
+        // Ein optionales UTF-8-BOM gehört nicht zum Schlüssel.
+        if (key.startsWith("\uFEFF")) {
+            key = key.substring(1);
+        }
+
+        key = key.strip();
+
+        // Leere Dateien und mehrere durch Leerraum getrennte Einträge ablehnen.
+        if (key.isEmpty() || key.chars().anyMatch(Character::isWhitespace)) {
+            throw new IOException(
+                    "secret.txt must contain only the group key on one line.");
+        }
+
+        return key;
     }
 }

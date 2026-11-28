@@ -33,6 +33,7 @@ public class Main {
             output.println("Enter 'demo' to send a demo request");
             output.println("Enter 'groupstatus' to show all LEDs of your group");
             output.println("Enter 'status' to show one LED");
+            output.println("Enter 'spinningwheel' to rotate the current LED states"); // NEU
             output.println("Enter 'exit' to exit the program");
 
             String input = reader.readLine();
@@ -144,6 +145,26 @@ public class Main {
                         ledController.spinningLed(color, turns);
                         output.println("SpinningLed effect finished.");
                         break;
+
+                    }
+
+                    case "spinningwheel": {
+                        output.println("How many steps?");
+                        String wheelStepsInput = reader.readLine();
+
+                        if (wheelStepsInput == null) {
+                            return;
+                        }
+
+                        int wheelSteps = readPositiveNumber(
+                                wheelStepsInput,
+                                "Please enter a positive whole number of steps."
+                        );
+
+                        output.println("Starting SpinningWheel effect...");
+                        ledController.spinningWheel(wheelSteps);
+                        output.println("SpinningWheel effect finished.");
+                        break;
                     }
 
                     case "exit":
@@ -163,7 +184,7 @@ public class Main {
         } catch (InterruptedException exception) {
             // Bei einer Unterbrechung das Programm sauber beenden.
             Thread.currentThread().interrupt();
-            output.println("SpinningLed effect stopped.");
+            output.println("Effect stopped.");
             return;
         } catch (IOException exception) {
             output.println("Request failed: " + exception.getMessage());

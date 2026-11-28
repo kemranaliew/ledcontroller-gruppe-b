@@ -23,4 +23,7 @@ public interface LedController {
     // Führt das Lauflicht für die gewünschte Anzahl an Runden aus.
     void spinningLed(String color, int turns)
             throws IOException, InterruptedException;
+
+    // Verschiebt die aktuellen LED-Zustände pro Schritt um eine Position.
+    void spinningWheel(int steps) throws IOException, InterruptedException;
 }

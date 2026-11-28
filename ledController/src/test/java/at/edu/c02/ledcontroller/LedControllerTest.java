@@ -303,4 +303,51 @@ public class LedControllerTest {
             apiService.setLight(13, oldColor, oldState);
         }
     }
+    @Test
+    public void spinningWheelRotatesColorsAndStatesForTwoSteps()
+            throws IOException, InterruptedException {
+
+        ApiService apiService = mock(ApiService.class);
+        Runnable waiting = mock(Runnable.class);
+
+        JSONArray lights = new JSONArray()
+                .put(createLight(1, true, "#00f", "A"))
+                .put(createLight(9, true, "#f00", "B"))
+                .put(createLight(10, false, "#0f0", "B"))
+                .put(createLight(11, true, "#ff0", "B"));
+
+        when(apiService.getLights()).thenReturn(
+                new JSONObject().put("lights", lights)
+        );
+
+        LedController controller = new LedControllerImpl(apiService) {
+            @Override
+            protected void pause() {
+                // Die Pause protokollieren, ohne wirklich zu warten.
+                waiting.run();
+            }
+        };
+
+        controller.spinningWheel(2);
+
+        org.mockito.InOrder order =
+                org.mockito.Mockito.inOrder(apiService, waiting);
+
+        order.verify(apiService).getLights();
+
+        // Schritt 1: gelb/ein, rot/ein, grün/aus.
+        order.verify(waiting).run();
+        order.verify(apiService).setLight(9, "#ff0", true);
+        order.verify(apiService).setLight(10, "#f00", true);
+        order.verify(apiService).setLight(11, "#0f0", false);
+
+        // Schritt 2: grün/aus, gelb/ein, rot/ein.
+        order.verify(waiting).run();
+        order.verify(apiService).setLight(9, "#0f0", false);
+        order.verify(apiService).setLight(10, "#ff0", true);
+        order.verify(apiService).setLight(11, "#f00", true);
+
+        // Keine zusätzlichen Schaltvorgänge oder Zugriffe auf andere Gruppen.
+        verifyNoMoreInteractions(apiService, waiting);
+    }
 }

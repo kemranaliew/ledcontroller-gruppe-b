@@ -170,3 +170,67 @@ mvn --batch-mode -f ledController/pom.xml clean verify
 | `405` | Die HTTP-Methode prüfen; `/setLight` erwartet `PUT`. |
 | Ungültige Farbe | Eine Hex-Farbe wie `#f00` oder `#ff0000` verwenden. |
 | Ungültige ID oder Rundenanzahl | Eine positive ganze Zahl eingeben. |
+
+## Dokumentation Übung 3
+
+In Übung 3 wurde der Gruppenschlüssel aus dem Quellcode ausgelagert und die Anwendung um den Effekt `SpinningWheel` erweitert.
+
+### Story 3.1 – Secrets
+
+Der Gruppenschlüssel wird in der lokalen Datei `secret.txt` gespeichert. Diese liegt direkt neben `README.md` im Hauptordner des Repositorys und enthält nur den Schlüssel in einer Zeile.
+
+Die `.gitignore` im Hauptordner enthält folgenden Eintrag:
+
+```gitignore
+secret.txt
+```
+
+In `ApiServiceImpl` wurde die Konstante mit dem fest eingetragenen Schlüssel entfernt. Die Methode `readGroupKey(...)` liest den Schlüssel als UTF-8-Text aus der Datei. Der Dateipfad funktioniert beim Start im Hauptordner des Repositorys und im Unterordner `ledController`.
+
+Der Schlüssel wird erst bei einem Schreibzugriff eingelesen und im HTTP-Header `X-LED-Group-Key` übertragen. Programmstart, reine Statusabfragen und normale Unit-Tests benötigen deshalb keine echte Schlüsseldatei. Eine fehlende, leere oder ungültige Datei führt zu einer verständlichen Fehlermeldung, die den Schlüssel nicht ausgibt.
+
+Wurde ein Schlüssel bereits öffentlich eingecheckt, muss er gemäß Aufgabenstellung durch die Lehrenden ausgetauscht werden. Das Entfernen aus dem aktuellen Quellcode löscht ihn nicht aus früheren Commits.
+
+### Story 3.2 – Spinning Wheel
+
+Das Interface `LedController` und die Implementierung `LedControllerImpl` wurden um die Methode `spinningWheel(int steps)` erweitert.
+
+Der Effekt liest zuerst die aktuellen LEDs der Gruppe B. Ihre IDs, Farben und Ein-/Aus-Zustände werden getrennt gespeichert. Die Reihenfolge aus `getGroupLeds()` wird als Kreis behandelt.
+
+Vor jedem Schritt wartet das Programm eine Sekunde. Danach werden die gespeicherten Zustände um eine Position weitergeschoben: Der letzte Zustand wandert an die erste Position. Farbe und Ein-/Aus-Zustand werden gemeinsam übertragen; die IDs bleiben den jeweiligen LED-Positionen zugeordnet.
+
+Vereinfachtes Beispiel mit drei LEDs:
+
+| Zustand | Position 1 | Position 2 | Position 3 |
+| --- | --- | --- | --- |
+| Anfang | Rot | Grün | Gelb |
+| Nach einem Schritt | Gelb | Rot | Grün |
+| Nach zwei Schritten | Grün | Gelb | Rot |
+
+Die Anzahl `steps` gibt einzelne Verschiebungen an und muss positiv sein. Nach dem letzten Schritt bleibt das entstandene Muster sichtbar. Während des Effekts wartet die Konsole auf dessen Abschluss. Zur Wartezeit kommt die Dauer der HTTP-Anfragen hinzu.
+
+### Story 3.3 – Demo-Anwendung
+
+Die Klasse `Main` wurde um den Befehl `spinningwheel` erweitert. Das Programm fragt die Anzahl der Schritte ab und startet anschließend den Effekt mit den bereits vorhandenen LED-Farben und Zuständen.
+
+```text
+spinningwheel
+How many steps?
+3
+Starting SpinningWheel effect...
+SpinningWheel effect finished.
+```
+
+Ungültige Schrittzahlen werden abgefangen. Die gemeinsame Fehlerbehandlung behandelt außerdem fehlgeschlagene API-Anfragen und Unterbrechungen des Effekts.
+
+### Tests und Prüfung
+
+Die Rotation wird mit einem gemockten `ApiService` geprüft. Dabei werden die Verschiebung der Farben, die Übertragung ausgeschalteter Zustände und die Reihenfolge der API-Aufrufe kontrolliert. Die Methode `pause()` wird im Test überschrieben, damit keine echte Wartezeit entsteht. Die normalen Tests senden keine Schreibanfragen an die LED-Wall.
+
+Im Hauptordner des Repositorys kann das Projekt mit folgendem Befehl gebaut und geprüft werden:
+
+```bash
+mvn --batch-mode -f ledController/pom.xml verify
+```
+
+Der Live-Test aus Übung 2 bleibt standardmäßig übersprungen und wird nur mit `-Dled.e2e=true` aktiviert. Für ihn ist ein gültiger Schlüssel in `secret.txt` erforderlich.

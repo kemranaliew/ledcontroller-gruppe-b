@@ -207,4 +207,56 @@ public class LedControllerImpl implements LedController {
                     "Please enter a color as #RGB or #RRGGBB.");
         }
     }
+
+    @Override
+    public void spinningWheel(int steps)
+            throws IOException, InterruptedException {
+
+        if (steps <= 0) {
+            throw new IllegalArgumentException(
+                    "Please enter a positive number of steps.");
+        }
+
+        // Den aktuellen Zustand unserer Gruppen-LEDs einmal abfragen.
+        JSONArray lights = getGroupLeds();
+        int count = lights.length();
+
+        if (count == 0) {
+            return;
+        }
+
+        // Die ursprünglichen Werte unabhängig voneinander speichern.
+        int[] ids = new int[count];
+        String[] colors = new String[count];
+        boolean[] states = new boolean[count];
+
+        for (int i = 0; i < count; i++) {
+            JSONObject light = lights.getJSONObject(i);
+
+            ids[i] = light.getInt("id");
+            colors[i] = light.getString("color");
+            states[i] = light.getBoolean("on");
+        }
+
+        int offset = 0;
+
+        for (int step = 0; step < steps; step++) {
+            // Vor jeder Verschiebung eine Sekunde warten.
+            pause();
+
+            offset = (offset + 1) % count;
+
+            for (int target = 0; target < count; target++) {
+                // Ermitteln, welcher ursprüngliche Zustand hierher gehört.
+                int source = (target - offset + count) % count;
+
+                // Farbe UND Ein-/Aus-Zustand gemeinsam verschieben.
+                apiService.setLight(
+                        ids[target],
+                        colors[source],
+                        states[source]
+                );
+            }
+        }
+    }
 }
