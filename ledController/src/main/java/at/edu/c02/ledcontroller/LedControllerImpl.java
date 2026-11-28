@@ -47,7 +47,7 @@ public class LedControllerImpl implements LedController {
     }
 
     @Override
-    public JSONObject getLed(int id) throws IOException {2
+    public JSONObject getLed(int id) throws IOException {
         validateId(id);
         // Auch die Einzelabfrage liefert ein "lights"-Array.
         JSONObject response = apiService.getLight(id);
